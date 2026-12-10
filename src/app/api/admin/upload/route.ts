@@ -3,6 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth";
+import { getFileBucket } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,9 +20,16 @@ export async function POST(request: Request) {
 
   const ext = file.type.split("/")[1].replace("jpeg", "jpg");
   const name = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  const bucket = await getFileBucket();
+  if (bucket) {
+    await bucket.put(name, buffer, { httpMetadata: { contentType: file.type } });
+    return NextResponse.json({ url: `/uploads/${name}` });
+  }
+
   const dir = path.join(process.cwd(), "public", "uploads");
   await fs.mkdir(dir, { recursive: true });
-  const buffer = Buffer.from(await file.arrayBuffer());
   await fs.writeFile(path.join(dir, name), buffer);
   return NextResponse.json({ url: `/uploads/${name}` });
 }
